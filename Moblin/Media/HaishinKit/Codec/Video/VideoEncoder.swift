@@ -238,6 +238,13 @@ class VideoEncoder: @unchecked Sendable {
             logger.info("video-encoder: Failed to set options with status \(status)")
             return nil
         }
+        let lowLatencyProperties = settings.lowLatencyProperties()
+        if !lowLatencyProperties.isEmpty {
+            status = session.setProperties(lowLatencyProperties)
+            if status != noErr {
+                logger.info("video-encoder: Failed to set low latency options with status \(status)")
+            }
+        }
         status = session.prepareToEncodeFrames()
         guard status == noErr else {
             logger.info("video-encoder: Failed to prepare with status \(status)")

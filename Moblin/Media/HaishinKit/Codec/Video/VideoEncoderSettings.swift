@@ -120,6 +120,13 @@ struct VideoEncoderSettings {
         return properties
     }
 
+    func lowLatencyProperties() -> [VTSessionProperty] {
+        guard !allowFrameReordering else {
+            return []
+        }
+        return [.init(key: .maxFrameDelayCount, value: 1 as CFNumber)]
+    }
+
     func bitrateProperties(bitrate: UInt32) -> [VTSessionProperty] {
         switch rateControl {
         case .abr:

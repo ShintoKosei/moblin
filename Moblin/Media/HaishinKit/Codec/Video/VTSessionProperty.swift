@@ -25,6 +25,8 @@ struct VTSessionPropertyKey: @unchecked Sendable {
     static let variableBitRate = VTSessionPropertyKey(value: kVTCompressionPropertyKey_VariableBitRate)
     static let dataRateLimits = VTSessionPropertyKey(value: kVTCompressionPropertyKey_DataRateLimits)
     static let realTime = VTSessionPropertyKey(value: kVTCompressionPropertyKey_RealTime)
+    static let maxFrameDelayCount =
+        VTSessionPropertyKey(value: kVTCompressionPropertyKey_MaxFrameDelayCount)
     static let hdrMetadataInsertionMode =
         VTSessionPropertyKey(value: kVTCompressionPropertyKey_HDRMetadataInsertionMode)
 
