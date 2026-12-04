@@ -259,6 +259,15 @@ private func makeCompressionSession(width: Int32, height: Int32) -> VTCompressio
     guard status == noErr else {
         return nil
     }
+    // This encoder sits at the head of the capture pipeline, so every frame it
+    // holds on to is latency nothing downstream can win back. Best effort: an
+    // unsupported key must not take the whole session down with it.
+    status = VTSessionSetProperty(session,
+                                  key: kVTCompressionPropertyKey_MaxFrameDelayCount,
+                                  value: 1 as CFNumber)
+    if status != noErr {
+        print("Failed to bound the compression window with status \(status)")
+    }
     status = VTCompressionSessionPrepareToEncodeFrames(session)
     guard status == noErr else {
         return nil

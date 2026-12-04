@@ -3,7 +3,7 @@ import CoreAudio
 import ReplayKit
 import System
 
-let screenRecordingLatency = 0.2
+let screenRecordingLatency = 0.05
 
 private func bind(fd: Int32, addr: sockaddr_un) throws {
     var addr = addr
