@@ -55,6 +55,7 @@ struct VideoEncoderSettings {
     var rateControl: RateControl = .abr
     var maxKeyFrameIntervalDuration: Int32
     var allowFrameReordering: Bool
+    var frameRate: Float64
     var profileLevel: String {
         didSet {
             if profileLevel.contains("HEVC") {
@@ -80,6 +81,7 @@ struct VideoEncoderSettings {
         bitrate = 640 * 1000
         maxKeyFrameIntervalDuration = 2
         allowFrameReordering = false
+        frameRate = VideoUnit.defaultFrameRate
         updateAdtaptiveResolutionThresholds(factor: 1)
     }
 
@@ -95,6 +97,7 @@ struct VideoEncoderSettings {
         !(videoSize == other.videoSize &&
             maxKeyFrameIntervalDuration == other.maxKeyFrameIntervalDuration &&
             allowFrameReordering == other.allowFrameReordering &&
+            frameRate == other.frameRate &&
             profileLevel == other.profileLevel &&
             rateControl == other.rateControl)
     }
@@ -104,7 +107,11 @@ struct VideoEncoderSettings {
         var properties: [VTSessionProperty] = [
             .init(key: .realTime, value: kCFBooleanTrue),
             .init(key: .profileLevel, value: profileLevel as NSObject),
-            .init(key: .expectedFrameRate, value: VideoUnit.defaultFrameRate as CFNumber),
+            // This is what the rate control divides the bitrate by, so a stale
+            // value starves every frame when the stream runs faster than it
+            // says. Defaults to VideoUnit.defaultFrameRate and is kept in sync
+            // with the stream's frame rate by Media.setFps().
+            .init(key: .expectedFrameRate, value: frameRate as CFNumber),
             .init(key: .maxKeyFrameIntervalDuration, value: maxKeyFrameIntervalDuration as CFNumber),
             .init(key: .allowFrameReordering, value: allowFrameReordering as NSObject),
             .init(key: .pixelTransferProperties, value: ["ScalingMode": "Trim"] as NSObject),

@@ -795,6 +795,11 @@ final class Media: NSObject, @unchecked Sendable {
 
     func setFps(fps: Int, preferAutoFps: Bool) {
         processor?.setFps(value: Double(fps), preferAutoFps: preferAutoFps)
+        let frameRate = Double(fps)
+        if videoEncoderSettings.frameRate != frameRate {
+            videoEncoderSettings.frameRate = frameRate
+            commitVideoEncoderSettings()
+        }
     }
 
     func setColorSpace(colorSpace: AVCaptureColorSpace, onComplete: @escaping @MainActor () -> Void) {
