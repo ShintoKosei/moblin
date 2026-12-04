@@ -202,9 +202,9 @@
     {
       "identity" : "vrmkit",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/tattn/VRMKit",
+      "location" : "https://github.com/ShintoKosei/VRMKit",
       "state" : {
-        "revision" : "ec1ffe15d7da956c18cc699d34cb293ccc3e5703"
+        "revision" : "e5ffe4895b980e6bd37fd9e370983e3cf8c7a747"
       }
     },
     {

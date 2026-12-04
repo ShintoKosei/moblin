@@ -1,0 +1,108 @@
+name: Unsigned IPA
+
+on:
+  push:
+    branches:
+      - main
+      - low-latency-encoder
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    # macos-26 is the only pool with an Xcode new enough for this project: it
+    # imports WiFiAware and guards on iOS 26, so Xcode 16 is out, and the x64
+    # image tops out at Xcode 26.3 / iOS 26.2, where MKMapItem is still
+    # non-Sendable and Moblin's navigation overlay does not compile.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Create Config/User.xcconfig
+        run: |
+          if ! { mkdir -p Config && cp -f User.template.xcconfig Config/User.xcconfig; }; then
+            echo "::error title=xcconfig::cannot create Config/User.xcconfig"
+            ls -la . Config || true
+            exit 1
+          fi
+          ls -l Config/User.xcconfig
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version | while IFS= read -r line; do echo "::notice title=xcode::$line"; done
+          xcrun --sdk iphoneos --show-sdk-version | while IFS= read -r line; do
+            echo "::notice title=iphoneos-sdk::$line"
+          done
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR"
+
+      - name: Resolve packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Moblin.xcodeproj \
+            -scheme Moblin \
+            -derivedDataPath build/DerivedData
+
+      - name: Archive without code signing
+        run: |
+          set -o pipefail
+          status=0
+          xcodebuild archive \
+            -project Moblin.xcodeproj \
+            -scheme Moblin \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            -archivePath build/publish/Moblin.xcarchive \
+            -disableAutomaticPackageResolution \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" 2>&1 | tee xcodebuild.log || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "xcodebuild failed with exit code $status"
+            grep -E "The following build commands failed|^\*\* " xcodebuild.log | head -20 || true
+            n=0
+            while IFS= read -r line; do
+              n=$((n + 1))
+              [ "$n" -gt 9 ] && break
+              echo "::error title=archive::$line"
+            done < <(grep -E "error:" xcodebuild.log | sort -u | head -9)
+            exit "$status"
+          fi
+        env:
+          NSUnbufferedIO: YES
+
+      - name: Package the IPA
+        run: |
+          app='build/publish/Moblin.xcarchive/Products/Applications/Moblin.app'
+          if [ ! -d "$app" ]; then
+            echo "::error title=package::archive has no Moblin.app"
+            ls -R build/publish/Moblin.xcarchive/Products | head -40 || true
+            exit 1
+          fi
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry Moblin-unsigned.ipa Payload
+          ls -lh Moblin-unsigned.ipa
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moblin-unsigned-ipa
+          path: Moblin-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
