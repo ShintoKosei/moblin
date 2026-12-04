@@ -85,6 +85,53 @@ jobs:
         env:
           NSUnbufferedIO: YES
 
+      - name: Sign with the app group
+        run: |
+          set -o pipefail
+          app='build/publish/Moblin.xcarchive/Products/Applications/Moblin.app'
+          cat > appgroup.entitlements <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.security.application-groups</key>
+            <array>
+              <string>group.com.eerimoq.Moblin</string>
+            </array>
+          </dict>
+          </plist>
+          PLIST
+          xattr -cr "$app"
+          find "$app" -depth \( -name '*.framework' -o -name '*.dylib' \) -print0 |
+            while IFS= read -r -d '' f; do codesign -f -s - "$f"; done
+          find "$app" -depth \( -name '*.appex' -o -name '*.app' \) -print0 |
+            while IFS= read -r -d '' b; do
+              codesign -f -s - --entitlements appgroup.entitlements "$b" || echo "sign failed: $b"
+            done
+          codesign -f -s - --entitlements appgroup.entitlements "$app"
+          cap=''
+          for e in "$app"/PlugIns/*.appex; do
+            point=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' \
+              "$e/Info.plist" 2>/dev/null || true)
+            echo "appex $(basename "$e") -> ${point:-no extension point}"
+            case "$point" in
+              *broadcast*) cap="$e" ;;
+            esac
+          done
+          if [ -z "$cap" ]; then
+            echo "::error title=entitlements::no broadcast upload extension in the archive"
+            exit 1
+          fi
+          echo "::notice title=capture-extension::$(basename "$cap")"
+          for target in "$app" "$cap"; do
+            if codesign -d --entitlements :- "$target" 2>/dev/null | grep -q application-groups; then
+              echo "::notice title=app-group::$(basename "$target") carries the app group"
+            else
+              echo "::error title=app-group::$(basename "$target") has no app group"
+              exit 1
+            fi
+          done
+
       - name: Package the IPA
         run: |
           app='build/publish/Moblin.xcarchive/Products/Applications/Moblin.app'
