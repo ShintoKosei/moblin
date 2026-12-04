@@ -1,7 +1,12 @@
 name: All
 
 on:
+  # The unsigned IPA build on this branch needs the scarce macos-26 runners too,
+  # and letting both workflows queue doubles the wait for a machine. Keep this
+  # one for main and pull requests only.
   push:
+    branches-ignore:
+      - low-latency-encoder
   pull_request:
 
 jobs:
